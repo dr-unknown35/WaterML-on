@@ -30,11 +30,25 @@ class GLM(BaseEstimator):
     
     def get_gradient(self,X,y,weights,bias):
         predictions=self.family.inverse_link(X@weights +bias)
-        errors=predictions-y
+        variance=self.family.variance(predictions)
+        inv_link_d=self.family.inverse_link_derivative(predictions)
+        
+        errors=((predictions-y)/variance)*inv_link_d
         
         return (np.mean(errors,axis=0),X.T@errors/X.shape[0])
         
-
+    def get_hessian(self,X,y,weights,bias):
+        predictions=self.family.inverse_link(X@weights +bias)
+        variance= self.family.variance(predictions)
+        inv_link_d=self.family.inverse_link_derivative(predictions)
+        W=(np.square(inv_link_d))/variance
+        
+        
+        weights_hessian=(1/X.shape[0])*(X.W )@ X
+        bias_hessian=(1/X.shape[0])* np.sum(W)
+        
+        
+        return bias_hessian,weights_hessian
 
 
 
@@ -101,11 +115,9 @@ class GammaRegression(GLM):
     def __init__(self,*,solver=None,learning_rate=None,epochs=None,penalty=None,alpha=None):
         super().__init__(family=Gamma(),solver=solver,learning_rate=learning_rate,epochs=epochs,penalty=penalty,alpha=alpha)
 
-
 class InverseGaussianRegression(GLM):
     def __init__(self,*,solver=None,learning_rate=None,epochs=None,penalty=None,alpha=None):
         super().__init__(family=InverseGaussian(),solver=solver,learning_rate=learning_rate,epochs=epochs,penalty=penalty,alpha=alpha)
-
 class SoftmaxRegression(GLM):
     def __init__(self,*,solver=None,learning_rate=None,epochs=None,penalty=None,alpha=None):
             super().__init__(family=Multinomial(),solver=solver,learning_rate=learning_rate,epochs=epochs,penalty=penalty,alpha=alpha)
