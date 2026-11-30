@@ -12,7 +12,9 @@ class Gaussian(BaseFamily):
 
     def variance(self, mu):
         return np.ones_like(mu,dtype=float)
-
+    
+    def inverse_link_derivative(self, mu):
+        return np.ones_like(mu,dtype=float)
 
 
 class Binomial(BaseFamily):
@@ -26,7 +28,9 @@ class Binomial(BaseFamily):
 
     def variance(self, mu):
         return mu*(1-mu)
-
+    
+    def inverse_link_derivative(self, mu):
+            return mu *(1-mu)
 
 
 class Poisson(BaseFamily):
@@ -39,6 +43,9 @@ class Poisson(BaseFamily):
         return np.exp(eta)
 
     def variance(self, mu):
+        return mu
+    
+    def inverse_link_derivative(self, mu):
         return mu
 
 
@@ -53,6 +60,9 @@ class Gamma(BaseFamily):
 
     def variance(self,mu):
         return mu**2
+    
+    def inverse_link_derivative(self, mu):
+        return mu
 
 
 
@@ -67,7 +77,9 @@ class InverseGaussian(BaseFamily):
 
     def variance(self,mu):
         return mu**3
-
+    
+    def inverse_link_derivative(self, mu):
+        return mu
 
 
 class Multinomial(BaseFamily):
@@ -98,3 +110,7 @@ class Multinomial(BaseFamily):
         diag[:, idx, idx] = mu
         # fill diag entries with mu for all n matrices
         return diag-mu[:,:,None]@mu[:,None,:]
+    
+    
+    def inverse_link_derivative(self, mu):
+        return self.variance(mu)
