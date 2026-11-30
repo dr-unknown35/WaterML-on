@@ -29,7 +29,7 @@ class GradientDescent(BaseSolver):
 
         n_classes=y.shape[1] if y.ndim > 1 else 1
         self.weights=np.zeros((n_features, n_classes)) if n_classes > 1 else np.zeros(n_features)
-        self.bias=np.zeros(n_classes) if n_classes > 1 else 0
+        self.bias=np.zeros(n_classes) if n_classes > 1 else 0.0
 
 
         for t in range(self.epochs):
@@ -71,23 +71,50 @@ class NewtonsMethod(BaseSolver):
 
     def optimize(self,model,X,y,batch_size=None):
         n_samples,n_features=X.shape
-        self.weights=np.zeros(n_features)
-        self.bias=0
+        
+        #set parameter shapes based on target y
+        #2D y (one-hot encoded) = Multinomial: weights=(features, classes), bias=(classes,)
+        #1D y = Standard GLM: weights=(features,), bias=scalar
+        n_classes=y.shape[1] if y.ndim > 1 else 1
+        self.weights=np.zeros((n_features, n_classes)) if n_classes > 1 else np.zeros(n_features)
+        self.bias=np.zeros(n_classes) if n_classes > 1 else 0.0
+        
+        
         for _ in range(self.epochs):
             bias_gradient,weights_gradient= model.get_gradient(X,y,self.weights,self.bias)
-            variance=model.family.variance(model.family.inverse_link(X@ self.weights +self.bias))
-            weights_hessian=(1/n_samples)*(X.T*(variance) )@ X
-            bias_hessian=(1/n_samples)* np.sum(variance)
+            bias_hessian,weights_hessian=model.get_hessian(X,y,self.weights,self.bias)
             
+            #flatten weights/gradients to 1D for linear solve 
+            #np.linalg.solve requires b to be 1D (M,) and A to be 2D (M, M)
+            #for Multinomial, (D, K) becomes (D*K,))
+            w_flat= self.weights.ravel()
+            w_grad_flat= weights_gradient.ravel()
+            
+            
+            #apply L2 regularization directly in flattened 1D/2D space
             match self.penalty:
                 case "L2":
-                    weights_gradient += self.alpha * self.weights
-                    weights_hessian+=np.diag(self.alpha*np.ones_like(self.weights))
+                    w_grad_flat += self.alpha * w_flat
+                    weights_hessian+=np.diag(self.alpha*np.ones_like(w_flat))
             
             #note to self : apparently it's more numerically stable to use np.solve instead of explicitly calculating the inverse and multiplying...
             #self.weights-= self.learning_rate*   np.linalg.inv(weights_hessian)@ weights_gradient
-            self.weights-= self.learning_rate*np.linalg.solve(weights_hessian, weights_gradient)
-            self.bias-= self.learning_rate*bias_gradient /bias_hessian
+            
+            
+            
+            #compute the Newton step $(H^{-1} g)$ in 1D vector space .
+            #ridge damping ensures invertibility (especially for Multinomial where softmax probabilities summing to 1 makes the Hessian singular...)
+            w_step= np.linalg.solve(weights_hessian+ 1e-8* np.eye(w_flat.size),w_grad_flat)
+            #restore the update step to original shape ((D,) or (D, K))
+            self.weights-= self.learning_rate*w_step.reshape(self.weights.size)
+            
+            #convert back to a scalar if bias was initialized as 0.0, otherwise keep (K,) array
+            if np.ndim(bias_hessian)==0:
+                self.bias-=self.learning_rate*(bias_gradient/bias_hessian)
+            else:
+                b_step=np.linalg.solve(bias_hessian+ 1e-8*np.eye(self.bias.size),bias_gradient)
+                self.bias-=self.learning_rate*b_step
+
         return [self.bias,self.weights]
 
     
