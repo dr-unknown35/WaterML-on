@@ -1,26 +1,27 @@
 from .base import BaseEstimator
 from ..optim.gradient_methods import GradientDescent , NormalEquations, NewtonsMethod,LocalWeightedSolver
 from .families import Gaussian, Binomial , Poisson , Gamma, Multinomial,InverseGaussian
+from ..utils.checks import check_batch_size
 import numpy as np
 
 class GLM(BaseEstimator):
-    def __init__(self,*,family=None,solver=None,learning_rate=None,epochs=None,penalty=None,alpha=None):
+    def __init__(self,*,family=None,solver=None,learning_rate=None,batch_size=None,epochs=None,penalty=None,alpha=None):
         self.family=family if family is not None else Gaussian()
         self.learning_rate=learning_rate if learning_rate is not None else 0.028
+        self.batch_size= check_batch_size(batch_size)
         self.epochs=epochs if epochs is not None else 2800
         self.penalty=penalty
         self.alpha=alpha if alpha is not None else 0.28
-        self.solver=solver if solver is not None else GradientDescent(epochs=self.epochs,learning_rate=self.learning_rate,penalty=self.penalty,alpha=self.alpha)
+        self.solver=solver if solver is not None else GradientDescent(epochs=self.epochs,learning_rate=self.learning_rate,batch_size=self.batch_size,penalty=self.penalty,alpha=self.alpha)
         self.weights=None
         self.bias=None
         
 
-    def fit(self,X,y,batch_size=None):
-        self.bias,self.weights=self.solver.optimize(self,X,y,batch_size)
-        return self
+    def _fit(self,X,y):
+        self.bias,self.weights=self.solver.optimize(self,X,y,self.batch_size)
     
     
-    def predict(self,X):
+    def _predict(self,X):
         return self.family.inverse_link(X@self.weights +self.bias)
 
 
@@ -44,7 +45,7 @@ class GLM(BaseEstimator):
         W=(np.square(inv_link_d))/variance
         
         
-        weights_hessian=(1/X.shape[0])*(X.W )@ X
+        weights_hessian=(1/X.shape[0])*(X.T *W )@ X
         bias_hessian=(1/X.shape[0])* np.sum(W)
         
         
@@ -64,13 +65,13 @@ class LocalWeightedLR(BaseEstimator):
         self.y=None
 
 
-    def fit(self,X,y):
+    def _fit(self,X,y):
         self.X=X
         self.y=y
         return self
 
 
-    def predict(self,test_X):
+    def _predict(self,test_X):
         pred=np.array([])
         bias, weights=0,np.zeros(test_X.shape[1])
         for row in test_X:
@@ -96,31 +97,31 @@ class LocalWeightedLR(BaseEstimator):
 
 
 class LinearRegression(GLM):
-    def __init__(self,*,solver=None,learning_rate=None,epochs=None,penalty=None,alpha=None):
+    def __init__(self,*,solver=None,learning_rate=None,batch_size=None,epochs=None,penalty=None,alpha=None):
         solver=NormalEquations() if solver is None else solver
-        super().__init__(family=Gaussian(),solver=solver,learning_rate=learning_rate,epochs=epochs,penalty=penalty,alpha=alpha)
+        super().__init__(family=Gaussian(),solver=solver,learning_rate=learning_rate,batch_size=batch_size,epochs=epochs,penalty=penalty,alpha=alpha)
 
 
 class LogisticRegression(GLM):
-    def __init__(self,*,solver=None,learning_rate=None,epochs=None,penalty=None,alpha=None):
-        super().__init__(family=Binomial(),solver=solver,learning_rate=learning_rate,epochs=epochs,penalty=penalty,alpha=alpha)
+    def __init__(self,*,solver=None,learning_rate=None,batch_size=None,epochs=None,penalty=None,alpha=None):
+        super().__init__(family=Binomial(),solver=solver,learning_rate=learning_rate,batch_size=batch_size,epochs=epochs,penalty=penalty,alpha=alpha)
 
 
 class PoissonRegression(GLM):
-    def __init__(self,*,solver=None,learning_rate=None,epochs=None,penalty=None,alpha=None):
-        super().__init__(family=Poisson(),solver=solver,learning_rate=learning_rate,epochs=epochs,penalty=penalty,alpha=alpha)
+    def __init__(self,*,solver=None,learning_rate=None,batch_size=None,epochs=None,penalty=None,alpha=None):
+        super().__init__(family=Poisson(),solver=solver,learning_rate=learning_rate,batch_size=batch_size,epochs=epochs,penalty=penalty,alpha=alpha)
 
         
 class GammaRegression(GLM):
-    def __init__(self,*,solver=None,learning_rate=None,epochs=None,penalty=None,alpha=None):
-        super().__init__(family=Gamma(),solver=solver,learning_rate=learning_rate,epochs=epochs,penalty=penalty,alpha=alpha)
+    def __init__(self,*,solver=None,learning_rate=None,batch_size=None,epochs=None,penalty=None,alpha=None):
+        super().__init__(family=Gamma(),solver=solver,learning_rate=learning_rate,batch_size=batch_size,epochs=epochs,penalty=penalty,alpha=alpha)
 
 class InverseGaussianRegression(GLM):
-    def __init__(self,*,solver=None,learning_rate=None,epochs=None,penalty=None,alpha=None):
-        super().__init__(family=InverseGaussian(),solver=solver,learning_rate=learning_rate,epochs=epochs,penalty=penalty,alpha=alpha)
+    def __init__(self,*,solver=None,learning_rate=None,batch_size=None,epochs=None,penalty=None,alpha=None):
+        super().__init__(family=InverseGaussian(),solver=solver,learning_rate=learning_rate,batch_size=batch_size,epochs=epochs,penalty=penalty,alpha=alpha)
 class SoftmaxRegression(GLM):
-    def __init__(self,*,solver=None,learning_rate=None,epochs=None,penalty=None,alpha=None):
-            super().__init__(family=Multinomial(),solver=solver,learning_rate=learning_rate,epochs=epochs,penalty=penalty,alpha=alpha)
+    def __init__(self,*,solver=None,learning_rate=None,batch_size=None,epochs=None,penalty=None,alpha=None):
+            super().__init__(family=Multinomial(),solver=solver,learning_rate=learning_rate,batch_size=batch_size,epochs=epochs,penalty=penalty,alpha=alpha)
 
 
 
