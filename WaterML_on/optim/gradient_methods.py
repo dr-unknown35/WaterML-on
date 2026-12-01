@@ -1,5 +1,6 @@
 from .base import BaseSolver,BaseLocalSolver
 from ..data_utils.preprocessor import _add_intercept
+from ..utils.checks import check_batch_size
 import numpy as np
 
 
@@ -7,9 +8,10 @@ import numpy as np
 
 
 class GradientDescent(BaseSolver):
-    def __init__(self,epochs=1000,learning_rate=0.28,penalty=None,alpha=1,l1_ratio=0,decay=0):
+    def __init__(self,epochs=1000,learning_rate=0.28,batch_size=None,penalty=None,alpha=1,l1_ratio=0,decay=0):
         self.epochs=epochs
         self.learning_rate=learning_rate
+        self.batch_size=check_batch_size(batch_size)
         self.penalty=penalty
         self.alpha=alpha
         self.l1_ratio=l1_ratio
@@ -21,9 +23,9 @@ class GradientDescent(BaseSolver):
 
     def optimize(self,model, X, y,batch_size=None):
         n_samples,n_features=X.shape
-
-        if batch_size is None:
-            batch_size = X.shape[0]
+        batch_size=batch_size if batch_size is not None else self.batch_size
+        batch_size=n_samples if batch_size is None else batch_size
+        batch_size=check_batch_size(batch_size)
 
 
 
@@ -42,7 +44,7 @@ class GradientDescent(BaseSolver):
                 bias_gradient,weights_gradient=model.get_gradient(X_batch,y_batch,self.weights,self.bias)
 
 
-                weights_gradient+=self._penalty_gradient(self.weights,batch_size)
+                weights_gradient+=self._penalty_gradient(self.weights)
                 
                 
                 self.weights-= lr_t*weights_gradient
@@ -131,25 +133,31 @@ class LocalWeightedSolver(BaseLocalSolver):
 
 
 class PerceptronSolver(BaseSolver):
-    def __init__(self,epochs=1000,learning_rate=0.28):
+    def __init__(self,epochs=1000,learning_rate=0.28,batch_size=None):
         self.epochs=epochs
         self.learning_rate=learning_rate
+        self.batch_size=check_batch_size(batch_size)
         self.weights=None
         self.bias=None
     
     
     def optimize(self,model, X, y,batch_size=None):
         n_samples,n_features=X.shape
-        if batch_size is None:
-            batch_size = X.shape[0]
+        
+        batch_size=batch_size if batch_size is not None else self.batch_size
+        batch_size=n_samples if batch_size is None else batch_size
+        batch_size=check_batch_size(batch_size)
+        
         self.weights=np.zeros(n_features)
         self.bias=0
         for _ in range(self.epochs):
             for i in range(0,n_samples,batch_size):
                 X_batch=X[i:i+batch_size]
                 y_batch=y[i:i+batch_size]
+                current_batch_size=X_batch.shape[0]  #account for leftover batch being smaller.
+                
                 y_pred= model._step((X_batch @ self.weights) + self.bias)
                 errors= y_pred-y_batch
-                self.weights-= self.learning_rate*(1/batch_size)*X_batch.T@errors
-                self.bias-= self.learning_rate*(1/batch_size)*np.sum(errors)
+                self.weights-= self.learning_rate*(1/current_batch_size)*X_batch.T@errors
+                self.bias-= self.learning_rate*(1/current_batch_size)*np.sum(errors)
         return [self.bias,self.weights]
