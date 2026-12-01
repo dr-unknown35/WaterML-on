@@ -8,12 +8,12 @@ class BaseSolver(ABC):
     
 
 
-    def _penalty_gradient(self, weights,batch_size):
+    def _penalty_gradient(self, weights):
         match self.penalty:
             case 'L2':
-                return (self.alpha/batch_size)*weights
+                return (self.alpha)*weights
             case 'EN':
-                return (self.alpha/batch_size)*(1-self.l1_ratio)*weights
+                return (self.alpha)*(1-self.l1_ratio)*weights
             case _:
                 return 0
     
