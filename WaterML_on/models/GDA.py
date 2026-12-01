@@ -7,20 +7,26 @@ class Linear:
         self.priors=None
         self.means=None
         self.covariances=None
+        self.classes_=None
 
        def fit(self, X, y):
-            counts=np.bincount(y)
-            self.priors=counts/len(y)
+            self.classes_, y_idx = np.unique(y, return_inverse=True)  #preserve original labels in classes_ 
+            n_classes = len(self.classes_)
+            
+            
+            counts= np.bincount(y_idx,minlength=n_classes)
+            self.priors= counts /len(y)
+            
             #count each class' occurence and find the proportion of that class in y
 
             self.means=[]
-            for i in range(len(counts)):
-                  self.means.append(np.where(y==i,1,0)@X*(1/counts[i]))
+            for i in range(n_classes):
+                  self.means.append(X[y_idx==i].mean(axis=0))
             self.means=np.array(self.means)
             #identity function over y=i , dot with X to sum rows of X having class i . divide by number of occurences of class i to obtain class mean.
 
 
-            X_centered=X-self.means[y]
+            X_centered=X-self.means[y_idx]
             #get the mean corresponding to each row of X and subtract it to obtain centered X.
             self.covariance=(X_centered.T@X_centered) /len(y)
             #multiply mean centered data matrix and it's transpose to calculate the product between the value for feature i and j . divide by number of rows to obtain covariance , or variance in case of diagonal entries.
@@ -57,8 +63,8 @@ class Linear:
     
 
        def predict(self,X):
-          return np.argmax(self.predict_proba(X),axis=1)
-            #pick which of the D classes has the highest probability for each of the N rows.
+          return self.classes_[np.argmax(self.predict_proba(X),axis=1)]
+            #pick which of the D classes has the highest probability for each of the N rows and map back to classes.
 
 
 class Quadratic:
@@ -66,22 +72,27 @@ class Quadratic:
         self.priors=None
         self.means=None
         self.covariances=None
-      
+        self.classes_=None
        def fit(self, X, y):
-            counts=np.bincount(y)
-            self.priors=counts/len(y)
-
-
+            self.classes_, y_idx = np.unique(y, return_inverse=True)  #preserve original labels in classes_ 
+            n_classes = len(self.classes_)
+            
+            
+            counts= np.bincount(y_idx,minlength=n_classes)
+            self.priors= counts /len(y)
+            
+            
+            
             self.means=[]
             self.covariances=[]
 
 
-            for i in range(len(counts)):
-                  self.means.append(np.where(y==i,1,0)@X*(1/counts[i])) 
+            for i in range(n_classes):
+                  self.means.append(X[y_idx==i].mean(axis=0))
 
 
-            for i in range(len(counts)):
-                  X_k=X[y==i]
+            for i in range(n_classes):
+                  X_k=X[y_idx==i]
                   X_centered=X_k-self.means[i]
                   self.covariances.append((X_centered.T@X_centered) /counts[i])
 
@@ -107,5 +118,5 @@ class Quadratic:
 
 
        def predict(self,X):
-              return np.argmax(self.predict_proba(X),axis=1)
+              return self.classes_[np.argmax(self.predict_proba(X),axis=1)]
             #pick which of the D classes has the highest probability for each of the N rows.
